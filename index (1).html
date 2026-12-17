@@ -1,0 +1,645 @@
+<!doctype html>
+<!--
+  ============================================================
+  내 가계부 (파일 하나로 된 앱)
+
+  사용법
+  - 이 파일을 브라우저로 열면 바로 실행돼요. 설치할 게 없어요.
+  - 입력한 내용은 이 브라우저 안에 저장돼요(localStorage).
+    다른 기기·다른 브라우저와는 공유되지 않아요.
+  - 폰에서 앱처럼 쓰려면: 이 파일을 웹에 올리고(예: Netlify Drop)
+    폰 브라우저에서 연 뒤 "홈 화면에 추가"를 하면 돼요.
+
+  고치는 법
+  - 색상: 아래 <style> 맨 위 :root 의 --main 값만 바꾸면 돼요.
+  - 처음 값(월급·고정비 등): 아래 <script> 의 "기본값" 부분을 보세요.
+  - 앱 이름: <title> 과 <h1> 글자를 바꾸면 돼요.
+  ============================================================
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e7a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="내 가계부">
+<title>내 가계부</title>
+<style>
+  /* ---------- 색상: 여기 값만 바꾸면 전체 색이 바뀌어요 ---------- */
+  :root {
+    --main: #0e7a5f;        /* 포인트 색 */
+    --main-dark: #0a5c48;
+    --bg: #f4f6f5;          /* 배경 */
+    --card: #ffffff;        /* 카드 배경 */
+    --text: #17211d;        /* 글자 */
+    --sub: #6b7a73;         /* 흐린 글자 */
+    --line: #e2e8e5;        /* 테두리 */
+    --danger: #d64541;      /* 경고·삭제 */
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101614; --card: #1a211e; --text: #eef3f1;
+      --sub: #93a39b; --line: #2a332f;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    padding: 20px 16px 48px;
+  }
+  main { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 4px 0 2px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .period { color: var(--sub); font-size: 14px; margin: 0 0 16px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 16px; padding: 18px; margin-bottom: 14px;
+  }
+
+  /* 오늘 쓸 수 있는 돈 (맨 위 큰 카드) */
+  .hero { background: var(--main); color: #fff; border: none; }
+  .hero .label { font-size: 14px; opacity: .85; margin: 0; }
+  .hero .amount { font-size: 40px; font-weight: 800; margin: 6px 0 4px; letter-spacing: -1px; }
+  .hero .detail { font-size: 14px; opacity: .9; margin: 0; line-height: 1.6; }
+  .bar { height: 8px; background: rgba(255,255,255,.25); border-radius: 99px; margin-top: 14px; overflow: hidden; }
+  .bar > div { height: 100%; background: #fff; border-radius: 99px; transition: width .3s; }
+  .hero.over { background: var(--danger); }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .pig { width: 92px; height: 92px; flex: none; }
+
+  label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
+  input[type="text"], input[type="number"], input[type="date"], select {
+    width: 100%; padding: 12px; font-size: 16px; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; min-width: 0; }
+  .field { margin-bottom: 12px; }
+  .field:last-child { margin-bottom: 0; }
+
+  button {
+    font-size: 15px; font-weight: 700; border: none; cursor: pointer;
+    border-radius: 10px; padding: 12px 16px; min-height: 44px;
+    background: var(--main); color: #fff;
+  }
+  button:active { background: var(--main-dark); }
+  button.ghost { background: transparent; color: var(--sub); border: 1px solid var(--line); font-weight: 500; }
+  button.del { background: transparent; color: var(--danger); padding: 8px 10px; min-height: 40px; font-weight: 500; }
+  .add-btn { width: 100%; margin-top: 12px; }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 15px;
+  }
+  li:last-child { border-bottom: none; padding-bottom: 0; }
+  li .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  li .name small { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; }
+  li .money { font-weight: 700; white-space: nowrap; }
+  li.off .name, li.off .money { color: var(--sub); text-decoration: line-through; }
+  .empty { color: var(--sub); font-size: 14px; padding: 6px 0 2px; }
+  .sum { display: flex; justify-content: space-between; font-size: 14px; color: var(--sub); margin-top: 12px; }
+  .sum b { color: var(--text); }
+
+  /* 고정비 켜기/끄기 스위치 */
+  .switch { position: relative; width: 46px; height: 28px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .switch span {
+    position: absolute; inset: 0; border-radius: 99px; background: var(--line);
+    transition: background .2s; pointer-events: none;
+  }
+  .switch span::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
+    border-radius: 50%; background: #fff; transition: left .2s;
+  }
+  .switch input:checked + span { background: var(--main); }
+  .switch input:checked + span::after { left: 21px; }
+
+  .hint { font-size: 13px; color: var(--sub); line-height: 1.6; margin: 10px 0 0; }
+
+  /* 메뉴 바 */
+  .menu { display: flex; gap: 8px; margin: 0 0 14px; }
+  .menu button { flex: 1; background: var(--card); color: var(--sub); border: 1px solid var(--line); }
+  .menu button.on { background: var(--main); color: #fff; border-color: var(--main); }
+
+  /* 달력 */
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .cal-head b { font-size: 17px; }
+  .cal-head button { background: transparent; color: var(--sub); border: 1px solid var(--line); padding: 6px 12px; min-height: 36px; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .cal .dow { font-size: 12px; color: var(--sub); padding: 4px 0; }
+  .cal .day { min-height: 52px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 2px; font-size: 13px; }
+  .cal .day.today { border-color: var(--main); border-width: 2px; font-weight: 800; }
+  .cal .day .spent { display: block; font-size: 10px; color: var(--danger); margin-top: 2px; word-break: break-all; }
+  .cal .blank { border: none; }
+
+  /* 카테고리 그래프 */
+  .graph-row { margin-bottom: 14px; }
+  .graph-row .g-label { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px; }
+  .graph-bar { height: 18px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .graph-bar > div { height: 100%; border-radius: 99px; transition: width .3s; }
+</style>
+</head>
+<body>
+<main>
+  <h1>내 가계부</h1>
+  <p class="period" id="periodText"></p>
+
+  <!-- 메뉴 바 -->
+  <nav class="menu">
+    <button id="tabHome" class="on">🏠 홈</button>
+    <button id="tabCal">📅 달력</button>
+    <button id="tabGraph">📊 사용처</button>
+  </nav>
+
+  <!-- 그래프 화면 -->
+  <section class="card" id="graphCard" hidden>
+    <h2>사용처</h2>
+    <div id="graph"></div>
+    <div class="sum"><span>이번 기간 쓴 돈</span><b id="graphSum">0원</b></div>
+  </section>
+
+  <!-- 달력 화면 -->
+  <section class="card" id="calCard" hidden>
+    <div class="cal-head">
+      <button id="calPrev">‹ 이전</button>
+      <b id="calTitle"></b>
+      <button id="calNext">다음 ›</button>
+    </div>
+    <div class="cal" id="calendar"></div>
+    <div class="sum"><span>이 달 쓴 돈</span><b id="calSum">0원</b></div>
+  </section>
+
+  <div id="homeView">
+
+  <!-- 오늘 쓸 수 있는 돈 -->
+  <section class="card hero" id="heroCard">
+    <div class="hero-top">
+      <div>
+        <p class="label">오늘부터 하루에 쓸 수 있는 돈</p>
+        <p class="amount" id="perDay">0원</p>
+        <p class="detail" id="heroDetail"></p>
+      </div>
+      <!-- 돼지 저금통 그림: 색은 fill 값을 바꾸면 돼요 -->
+      <svg class="pig" viewBox="0 0 120 120" aria-label="돼지 저금통">
+        <ellipse cx="58" cy="68" rx="42" ry="34" fill="#ffb6c9"/>
+        <circle cx="92" cy="62" r="20" fill="#ffb6c9"/>
+        <ellipse cx="106" cy="66" rx="9" ry="7" fill="#ff8fab"/>
+        <circle cx="103" cy="66" r="1.8" fill="#c9184a"/>
+        <circle cx="109" cy="66" r="1.8" fill="#c9184a"/>
+        <circle cx="88" cy="56" r="3" fill="#333"/>
+        <path d="M78 44 L84 32 L92 42 Z" fill="#ff8fab"/>
+        <rect x="34" y="96" width="10" height="14" rx="4" fill="#ff8fab"/>
+        <rect x="72" y="96" width="10" height="14" rx="4" fill="#ff8fab"/>
+        <path d="M17 60 q-10 -4 -6 -14" stroke="#ff8fab" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <rect x="44" y="36" width="28" height="5" rx="2.5" fill="#c9184a"/>
+        <circle cx="58" cy="24" r="11" fill="#ffd60a" stroke="#e0a800" stroke-width="2"/>
+        <text x="58" y="29" text-anchor="middle" font-size="13" font-weight="800" fill="#8a6100">₩</text>
+      </svg>
+    </div>
+    <div class="bar"><div id="spentBar" style="width:0%"></div></div>
+  </section>
+
+  <!-- 지출 기록 -->
+  <section class="card">
+    <h2>쓴 돈 기록하기</h2>
+    <div class="row">
+      <div class="field">
+        <label for="expName">내용</label>
+        <input type="text" id="expName" placeholder="예: 점심, 커피">
+      </div>
+      <div class="field">
+        <label for="expAmount">금액 (원)</label>
+        <input type="text" id="expAmount" inputmode="numeric" placeholder="예: 12,000">
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="expCategory">카테고리</label>
+        <select id="expCategory">
+          <option value="골프">⛳ 골프</option>
+          <option value="스포츠관람">🏐 스포츠관람</option>
+          <option value="쇼핑">🛍️ 쇼핑</option>
+          <option value="외식">🍽️ 외식</option>
+          <option value="생활비">🧺 생활비</option>
+          <option value="기타">기타</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="expDate">날짜</label>
+        <input type="date" id="expDate">
+      </div>
+    </div>
+    <button class="add-btn" id="addExpense">기록 추가</button>
+    <div class="sum"><span>이번 기간 쓴 돈</span><b id="spentSum">0원</b></div>
+    <ul id="expenseList"></ul>
+  </section>
+
+  <!-- 월급·저축·리셋일 -->
+  <section class="card">
+    <h2>이번 달 설정</h2>
+    <div class="row">
+      <div class="field">
+        <label for="salary">월급 (원)</label>
+        <input type="text" id="salary" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label for="savings">저축할 돈 (원)</label>
+        <input type="text" id="savings" inputmode="numeric">
+      </div>
+    </div>
+    <div class="field">
+      <label for="resetDay">매달 몇 일에 리셋되나요? (1~28일)</label>
+      <input type="number" id="resetDay" min="1" max="28">
+    </div>
+    <p class="hint">월급에서 저축과 고정비를 빼고, 남은 돈을 리셋까지 남은 날로 나눈 게 맨 위 금액이에요.</p>
+  </section>
+
+  <!-- 고정비: 한 번 넣어두면 매달 그대로 이어져요 -->
+  <section class="card">
+    <h2>고정비</h2>
+    <ul id="fixedList"></ul>
+    <div class="sum"><span>켜진 고정비 합계</span><b id="fixedSum">0원</b></div>
+    <div class="row" style="margin-top:14px">
+      <div class="field">
+        <label for="fixName">이름</label>
+        <input type="text" id="fixName" placeholder="예: 월세, 구독료">
+      </div>
+      <div class="field">
+        <label for="fixAmount">금액 (원)</label>
+        <input type="text" id="fixAmount" inputmode="numeric" placeholder="예: 50,000">
+      </div>
+    </div>
+    <button class="add-btn" id="addFixed">고정비 추가</button>
+  </section>
+
+  <!-- 백업 -->
+  <section class="card">
+    <h2>백업</h2>
+    <div class="row">
+      <button class="ghost" id="exportBtn">내보내기</button>
+      <button class="ghost" id="importBtn">가져오기</button>
+    </div>
+    <input type="file" id="importFile" accept=".json" hidden>
+    <p class="hint">브라우저 데이터를 지우면 기록도 사라져요. 가끔 내보내서 파일로 보관해 두세요. 다른 기기로 옮길 때도 이 파일을 가져오면 돼요.</p>
+  </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+/* ==========================================================
+   1. 기본값 — 처음 열었을 때 들어 있는 값이에요.
+      본인 상황에 맞게 숫자를 바꿔도 되고, 앱 화면에서 바꿔도 돼요.
+   ========================================================== */
+var DEFAULTS = {
+  salary: 0,            // 월급 (앱 화면에서 입력하면 이 브라우저에 저장돼요)
+  savings: 0,           // 저축할 돈
+  resetDay: 10,         // 매달 리셋되는 날 (카드 리셋일 등)
+  fixed: [],            // 고정비 목록 (앱 화면에서 추가하세요)
+  expenses: []          // 쓴 돈 기록 { id, name, amount, date }
+};
+
+/* ==========================================================
+   2. 저장 — 브라우저의 localStorage에 저장해요.
+      저장이 막힌 환경(미리보기 등)에서는 메모리에만 들고 있어요.
+   ========================================================== */
+var STORAGE_KEY = "my-gagyebu-v1";
+var memoryFallback = null;
+
+function load() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return sanitize(JSON.parse(raw));
+  } catch (e) { /* 저장소가 막혀 있으면 기본값으로 시작 */ }
+  return JSON.parse(JSON.stringify(DEFAULTS));
+}
+
+// 저장된 값·가져온 백업 파일의 형식을 검사해요.
+// 형식이 이상한 기록은 버리고, 숫자여야 할 값은 숫자로 바꿔요.
+function sanitize(data) {
+  var out = JSON.parse(JSON.stringify(DEFAULTS));
+  if (!data || typeof data !== "object") return out;
+  if (isFinite(data.salary)) out.salary = Number(data.salary);
+  if (isFinite(data.savings)) out.savings = Number(data.savings);
+  if (data.resetDay >= 1 && data.resetDay <= 28) out.resetDay = Math.floor(data.resetDay);
+  if (Array.isArray(data.fixed)) {
+    out.fixed = data.fixed
+      .filter(function (f) { return f && isFinite(f.amount); })
+      .map(function (f, i) {
+        return {
+          id: isFinite(f.id) ? Number(f.id) : i + 1,
+          name: String(f.name || "고정비"),
+          amount: Number(f.amount),
+          on: !!f.on
+        };
+      });
+  }
+  if (Array.isArray(data.expenses)) {
+    out.expenses = data.expenses
+      .filter(function (e) {
+        return e && isFinite(e.amount) &&
+          /^\d{4}-\d{2}-\d{2}$/.test(String(e.date));
+      })
+      .map(function (e, i) {
+        return {
+          id: isFinite(e.id) ? Number(e.id) : i + 1,
+          name: String(e.name || "지출"),
+          amount: Number(e.amount),
+          date: String(e.date),
+          category: String(e.category || "기타")
+        };
+      });
+  }
+  return out;
+}
+function save() {
+  memoryFallback = state;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+var state = load();
+
+/* ==========================================================
+   3. 계산
+   ========================================================== */
+function won(n) { return Math.round(n).toLocaleString("ko-KR") + "원"; }
+function parseMoney(text) { return Number(String(text).replace(/[^0-9]/g, "")) || 0; }
+
+// 오늘 날짜(자정 기준)
+function today() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+
+// 이번 기간: 리셋일부터 다음 리셋 전날까지
+function period() {
+  var r = Math.min(28, Math.max(1, state.resetDay || 1));
+  var t = today();
+  var start, next;
+  if (t.getDate() >= r) {
+    start = new Date(t.getFullYear(), t.getMonth(), r);
+    next  = new Date(t.getFullYear(), t.getMonth() + 1, r);
+  } else {
+    start = new Date(t.getFullYear(), t.getMonth() - 1, r);
+    next  = new Date(t.getFullYear(), t.getMonth(), r);
+  }
+  // 오늘을 포함해 리셋까지 남은 날 수
+  var daysLeft = Math.round((next - t) / 86400000);
+  return { start: start, next: next, daysLeft: daysLeft };
+}
+
+function fmtDate(d) { return (d.getMonth() + 1) + "월 " + d.getDate() + "일"; }
+function dateKey(d) {
+  return d.getFullYear() + "-" +
+    String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0");
+}
+
+function calculate() {
+  var p = period();
+  var fixedSum = state.fixed
+    .filter(function (f) { return f.on; })
+    .reduce(function (s, f) { return s + f.amount; }, 0);
+  var budget = state.salary - state.savings - fixedSum;   // 쓸 수 있는 총액
+  var inPeriod = state.expenses.filter(function (e) {
+    return e.date >= dateKey(p.start) && e.date < dateKey(p.next);
+  });
+  var spent = inPeriod.reduce(function (s, e) { return s + e.amount; }, 0);
+  var remain = budget - spent;                            // 남은 돈
+  var perDay = p.daysLeft > 0 ? remain / p.daysLeft : remain;
+  return { p: p, fixedSum: fixedSum, budget: budget,
+           inPeriod: inPeriod, spent: spent, remain: remain, perDay: perDay };
+}
+
+/* ==========================================================
+   4. 화면 그리기 — 상태가 바뀔 때마다 render()를 불러요.
+   ========================================================== */
+function $(id) { return document.getElementById(id); }
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function render() {
+  var c = calculate();
+  var end = new Date(c.p.next); end.setDate(end.getDate() - 1);
+
+  $("periodText").textContent =
+    fmtDate(c.p.start) + " ~ " + fmtDate(end) +
+    " · 리셋(" + fmtDate(c.p.next) + ")까지 " + c.p.daysLeft + "일";
+
+  $("perDay").textContent = won(c.perDay);
+  $("heroDetail").innerHTML =
+    "남은 돈 " + won(c.remain) + " ÷ " + c.p.daysLeft + "일<br>" +
+    "쓸 수 있는 총액 " + won(c.budget) + " 중 " + won(c.spent) + " 썼어요";
+  $("heroCard").classList.toggle("over", c.remain < 0);
+  var pct = c.budget > 0 ? Math.min(100, Math.max(0, c.spent / c.budget * 100)) : 0;
+  $("spentBar").style.width = pct + "%";
+
+  // 설정 입력칸 (입력 중인 칸은 건드리지 않아요)
+  setIfNotFocused("salary", c && state.salary ? state.salary.toLocaleString("ko-KR") : "");
+  setIfNotFocused("savings", state.savings ? state.savings.toLocaleString("ko-KR") : "");
+  setIfNotFocused("resetDay", state.resetDay);
+
+  // 지출 목록 (최신순)
+  $("spentSum").textContent = won(c.spent);
+  var list = c.inPeriod.slice().sort(function (a, b) {
+    return a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id;
+  });
+  $("expenseList").innerHTML = list.length ? list.map(function (e) {
+    return "<li><div class='name'>" + esc(e.name) +
+      "<small>" + esc(e.date.slice(5).replace("-", "/")) + " · " + esc(e.category || "기타") + "</small></div>" +
+      "<span class='money'>" + won(e.amount) + "</span>" +
+      "<button class='del' data-del-expense='" + e.id + "'>삭제</button></li>";
+  }).join("") : "<li class='empty'>아직 기록이 없어요.</li>";
+
+  // 고정비 목록
+  $("fixedSum").textContent = won(c.fixedSum);
+  $("fixedList").innerHTML = state.fixed.length ? state.fixed.map(function (f) {
+    return "<li class='" + (f.on ? "" : "off") + "'>" +
+      "<label class='switch'><input type='checkbox' data-toggle-fixed='" + f.id + "'" +
+      (f.on ? " checked" : "") + "><span></span></label>" +
+      "<div class='name'>" + esc(f.name) + "</div>" +
+      "<span class='money'>" + won(f.amount) + "</span>" +
+      "<button class='del' data-del-fixed='" + f.id + "'>삭제</button></li>";
+  }).join("") : "<li class='empty'>고정비가 없어요. 아래에서 추가해 보세요.</li>";
+
+  if (!$("calCard").hidden) renderCalendar();
+  if (!$("graphCard").hidden) renderGraph();
+}
+
+/* 달력 그리기 — 날짜마다 그날 쓴 돈 합계를 표시해요 */
+var calCursor = today(); calCursor.setDate(1);
+function renderCalendar() {
+  var y = calCursor.getFullYear(), m = calCursor.getMonth();
+  $("calTitle").textContent = y + "년 " + (m + 1) + "월";
+  var byDay = {};
+  state.expenses.forEach(function (e) {
+    byDay[e.date] = (byDay[e.date] || 0) + e.amount;
+  });
+  var html = ["일","월","화","수","목","금","토"].map(function (d) {
+    return "<div class='dow'>" + d + "</div>";
+  }).join("");
+  var firstDow = new Date(y, m, 1).getDay();
+  var lastDate = new Date(y, m + 1, 0).getDate();
+  for (var i = 0; i < firstDow; i++) html += "<div class='day blank'></div>";
+  var monthSum = 0;
+  for (var d = 1; d <= lastDate; d++) {
+    var key = dateKey(new Date(y, m, d));
+    var spent = byDay[key] || 0;
+    monthSum += spent;
+    html += "<div class='day" + (key === dateKey(today()) ? " today" : "") + "'>" + d +
+      (spent ? "<span class='spent'>-" + spent.toLocaleString("ko-KR") + "</span>" : "") + "</div>";
+  }
+  $("calendar").innerHTML = html;
+  $("calSum").textContent = won(monthSum);
+}
+
+/* 카테고리 그래프 — 이번 기간 지출을 카테고리별로 합쳐 막대로 보여줘요 */
+var CATEGORIES = [
+  { name: "골프", icon: "⛳", color: "#2f9e44" },
+  { name: "스포츠관람", icon: "🏐", color: "#1971c2" },
+  { name: "쇼핑", icon: "🛍️", color: "#e64980" },
+  { name: "외식", icon: "🍽️", color: "#f08c00" },
+  { name: "생활비", icon: "🧺", color: "#7048e8" },
+  { name: "기타", icon: "•", color: "#868e96" }
+];
+function renderGraph() {
+  var c = calculate();
+  var sums = {};
+  c.inPeriod.forEach(function (e) {
+    var k = e.category || "기타";
+    sums[k] = (sums[k] || 0) + e.amount;
+  });
+  var max = Math.max.apply(null, CATEGORIES.map(function (cat) { return sums[cat.name] || 0; }).concat([1]));
+  $("graph").innerHTML = CATEGORIES.map(function (cat) {
+    var v = sums[cat.name] || 0;
+    var pct = c.spent > 0 ? Math.round(v / c.spent * 100) : 0;
+    return "<div class='graph-row'><div class='g-label'><span>" + cat.icon + " " + cat.name +
+      "</span><b>" + won(v) + " (" + pct + "%)</b></div>" +
+      "<div class='graph-bar'><div style='width:" + (v / max * 100) + "%;background:" + cat.color + "'></div></div></div>";
+  }).join("");
+  $("graphSum").textContent = won(c.spent);
+}
+
+function setIfNotFocused(id, value) {
+  var el = $(id);
+  if (document.activeElement !== el) el.value = value;
+}
+
+/* ==========================================================
+   5. 버튼·입력 이벤트
+   ========================================================== */
+function nextId() { return Date.now() + Math.floor(Math.random() * 1000); }
+
+$("addExpense").addEventListener("click", function () {
+  var amount = parseMoney($("expAmount").value);
+  if (!amount) { $("expAmount").focus(); return; }
+  state.expenses.push({
+    id: nextId(),
+    name: $("expName").value.trim() || "지출",
+    amount: amount,
+    date: $("expDate").value || dateKey(today()),
+    category: $("expCategory").value
+  });
+  $("expName").value = ""; $("expAmount").value = "";
+  save(); render();
+});
+
+$("addFixed").addEventListener("click", function () {
+  var amount = parseMoney($("fixAmount").value);
+  var name = $("fixName").value.trim();
+  if (!name || !amount) { $(!name ? "fixName" : "fixAmount").focus(); return; }
+  state.fixed.push({ id: nextId(), name: name, amount: amount, on: true });
+  $("fixName").value = ""; $("fixAmount").value = "";
+  save(); render();
+});
+
+// 목록 안 삭제·토글 (이벤트 위임)
+document.addEventListener("click", function (ev) {
+  var delE = ev.target.getAttribute("data-del-expense");
+  var delF = ev.target.getAttribute("data-del-fixed");
+  if (delE) state.expenses = state.expenses.filter(function (e) { return e.id != delE; });
+  if (delF) state.fixed = state.fixed.filter(function (f) { return f.id != delF; });
+  if (delE || delF) { save(); render(); }
+});
+document.addEventListener("change", function (ev) {
+  var id = ev.target.getAttribute("data-toggle-fixed");
+  if (!id) return;
+  state.fixed.forEach(function (f) { if (f.id == id) f.on = ev.target.checked; });
+  save(); render();
+});
+
+// 설정 입력: 숫자를 치면 쉼표를 붙이고 바로 다시 계산해요
+["salary", "savings"].forEach(function (id) {
+  $(id).addEventListener("input", function () {
+    state[id] = parseMoney(this.value);
+    this.value = state[id] ? state[id].toLocaleString("ko-KR") : "";
+    save(); render();
+  });
+});
+$("resetDay").addEventListener("input", function () {
+  var v = Number(this.value);
+  if (v >= 1 && v <= 28) { state.resetDay = v; save(); render(); }
+});
+
+// 금액 칸에서도 쉼표 자동 표시
+["expAmount", "fixAmount"].forEach(function (id) {
+  $(id).addEventListener("input", function () {
+    var v = parseMoney(this.value);
+    this.value = v ? v.toLocaleString("ko-KR") : "";
+  });
+});
+
+// 백업 내보내기 / 가져오기
+$("exportBtn").addEventListener("click", function () {
+  var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "gagyebu-backup.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$("importBtn").addEventListener("click", function () { $("importFile").click(); });
+$("importFile").addEventListener("change", function () {
+  var file = this.files[0];
+  if (!file) return;
+  file.text().then(function (text) {
+    var data = JSON.parse(text);
+    if (typeof data.salary !== "number" || !Array.isArray(data.expenses)) throw new Error("형식 오류");
+    state = sanitize(data);
+    save(); render();
+  }).catch(function () { /* 잘못된 파일이면 아무것도 바꾸지 않아요 */ });
+  this.value = "";
+});
+
+/* 메뉴 바 탭 전환 */
+function showTab(tab) {
+  $("calCard").hidden = tab !== "cal";
+  $("graphCard").hidden = tab !== "graph";
+  $("homeView").hidden = tab !== "home";
+  $("tabCal").classList.toggle("on", tab === "cal");
+  $("tabGraph").classList.toggle("on", tab === "graph");
+  $("tabHome").classList.toggle("on", tab === "home");
+  if (tab === "cal") renderCalendar();
+  if (tab === "graph") renderGraph();
+}
+$("tabHome").addEventListener("click", function () { showTab("home"); });
+$("tabCal").addEventListener("click", function () { showTab("cal"); });
+$("tabGraph").addEventListener("click", function () { showTab("graph"); });
+$("calPrev").addEventListener("click", function () {
+  calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar();
+});
+$("calNext").addEventListener("click", function () {
+  calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar();
+});
+
+/* 시작 */
+$("expDate").value = dateKey(today());
+render();
+</script>
+</body>
+</html>

@@ -37,11 +37,16 @@
     --danger: #d64541;      /* 경고·삭제 */
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --bg: #101614; --card: #1a211e; --text: #eef3f1;
       --sub: #93a39b; --line: #2a332f;
     }
   }
+  :root[data-theme="dark"] {
+    --bg: #101614; --card: #1a211e; --text: #eef3f1;
+    --sub: #93a39b; --line: #2a332f;
+  }
+  .theme-btn { float: right; background: var(--card); color: var(--text); border: 1px solid var(--line); padding: 8px 12px; min-height: 40px; }
 
   * { box-sizing: border-box; }
   body {
@@ -146,6 +151,7 @@
 </head>
 <body>
 <main>
+  <button class="theme-btn" id="themeBtn">🌙 어둡게</button>
   <h1>내 가계부</h1>
   <p class="period" id="periodText"></p>
 
@@ -277,15 +283,9 @@
     <button class="add-btn" id="addFixed">고정비 추가</button>
   </section>
 
-  <!-- 백업 -->
+  <!-- 모든 기록 삭제 -->
   <section class="card">
-    <h2>백업</h2>
-    <div class="row">
-      <button class="ghost" id="exportBtn">내보내기</button>
-      <button class="ghost" id="importBtn">가져오기</button>
-    </div>
-    <input type="file" id="importFile" accept=".json" hidden>
-    <p class="hint">브라우저 데이터를 지우면 기록도 사라져요. 가끔 내보내서 파일로 보관해 두세요. 다른 기기로 옮길 때도 이 파일을 가져오면 돼요.</p>
+    <button class="ghost" id="deleteAllBtn" style="width:100%;color:var(--danger);border-color:var(--danger)">모든 기록 삭제</button>
   </section>
   </div>
 </main>
@@ -594,27 +594,32 @@ $("resetDay").addEventListener("input", function () {
   });
 });
 
-// 백업 내보내기 / 가져오기
-$("exportBtn").addEventListener("click", function () {
-  var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "gagyebu-backup.json";
-  a.click();
-  URL.revokeObjectURL(a.href);
+// 모든 기록 삭제 — 잘못 눌러도 확인 상자에서 취소하면 안 지워져요
+$("deleteAllBtn").addEventListener("click", function () {
+  if (!confirm("모든 기록을 삭제할까요?\n월급·저축·고정비·쓴 돈 기록이 전부 지워지고 되돌릴 수 없어요.")) return;
+  state = JSON.parse(JSON.stringify(DEFAULTS));
+  save(); render();
 });
-$("importBtn").addEventListener("click", function () { $("importFile").click(); });
-$("importFile").addEventListener("change", function () {
-  var file = this.files[0];
-  if (!file) return;
-  file.text().then(function (text) {
-    var data = JSON.parse(text);
-    if (typeof data.salary !== "number" || !Array.isArray(data.expenses)) throw new Error("형식 오류");
-    state = sanitize(data);
-    save(); render();
-  }).catch(function () { /* 잘못된 파일이면 아무것도 바꾸지 않아요 */ });
-  this.value = "";
+
+// 밝은 버전 / 어두운 버전 전환 (선택은 저장돼요)
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  $("themeBtn").textContent = theme === "dark" ? "☀️ 밝게" : "🌙 어둡게";
+  try { localStorage.setItem("my-gagyebu-theme", theme); } catch (e) {}
+}
+$("themeBtn").addEventListener("click", function () {
+  var now = document.documentElement.getAttribute("data-theme");
+  var isDark = now === "dark" ||
+    (!now && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  applyTheme(isDark ? "light" : "dark");
 });
+try {
+  var savedTheme = localStorage.getItem("my-gagyebu-theme");
+  if (savedTheme) applyTheme(savedTheme);
+  else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    $("themeBtn").textContent = "☀️ 밝게";
+  }
+} catch (e) {}
 
 /* 메뉴 바 탭 전환 */
 function showTab(tab) {

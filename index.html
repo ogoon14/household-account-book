@@ -80,9 +80,11 @@
 
   label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
   input[type="text"], input[type="number"], input[type="date"], select {
-    width: 100%; padding: 12px; font-size: 16px; color: var(--text);
+    width: 100%; height: 48px; padding: 12px; font-size: 16px; color: var(--text);
     background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+    -webkit-appearance: none; appearance: none;
   }
+  input[type="date"] { line-height: 22px; }
   .row { display: flex; gap: 10px; }
   .row > * { flex: 1; min-width: 0; }
   .field { margin-bottom: 12px; }
@@ -716,7 +718,7 @@ $("clearPinBtn").addEventListener("click", function () {
 });
 var settingUp = false; // 처음 들어왔을 때 비밀번호를 정하는 중인지
 function tryUnlock() {
-  var v = $("lockInput").value;
+  var v = $("lockInput").value.trim();
   if (settingUp) {
     if (!v) { $("lockMsg").textContent = "비밀번호를 입력해 주세요."; return; }
     var again = prompt("한 번 더 입력하세요");
@@ -729,8 +731,9 @@ function tryUnlock() {
   if (pinHash(v) === savedPin()) {
     $("lockScreen").style.display = "none";
   } else {
-    $("lockMsg").textContent = "비밀번호가 맞지 않아요.";
+    $("lockMsg").textContent = "비밀번호가 맞지 않아요. 다시 입력해 주세요.";
     $("lockInput").value = "";
+    $("lockInput").focus();
   }
 }
 $("forgotBtn").addEventListener("click", function () {
@@ -752,6 +755,15 @@ $("forgotBtn").addEventListener("click", function () {
 $("lockBtn").addEventListener("click", tryUnlock);
 $("lockInput").addEventListener("focus", function () { this.style.borderColor = "#0e7a5f"; });
 $("lockInput").addEventListener("blur", function () { this.style.borderColor = "#9fd8c3"; });
+$("lockInput").addEventListener("input", function () {
+  $("lockMsg").textContent = "";
+  // 비밀번호 길이만큼 다 치면 자동으로 열어요
+  var saved = savedPin();
+  if (!settingUp && saved) {
+    var len = parseInt(saved.split("-").pop(), 10);
+    if (this.value.trim().length >= len) tryUnlock();
+  }
+});
 $("lockInput").addEventListener("keydown", function (e) { if (e.key === "Enter") tryUnlock(); });
 // 처음 들어오면 비밀번호 설정 화면부터, 설정돼 있으면 잠금 화면
 if (!savedPin()) {

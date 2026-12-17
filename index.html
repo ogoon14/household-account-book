@@ -268,24 +268,35 @@
     <ul id="expenseList"></ul>
   </section>
 
-  <!-- 월급·저축·리셋일 -->
+  <!-- 수입·저축·리셋일 -->
   <section class="card">
-    <h2>이번 달 설정</h2>
-    <div class="row">
+    <h2>수입</h2>
+    <ul id="incomeList"></ul>
+    <div class="sum"><span>수입 합계</span><b id="incomeSum">0원</b></div>
+    <div class="row" style="margin-top:14px">
       <div class="field">
-        <label for="salary">월급 (원)</label>
-        <input type="text" id="salary" inputmode="numeric">
+        <label for="incomeType">종류</label>
+        <select id="incomeType">
+          <option value="월급">월급</option>
+          <option value="생활비">생활비</option>
+          <option value="용돈">용돈</option>
+        </select>
       </div>
       <div class="field">
-        <label for="savings">저축할 돈 (원)</label>
-        <input type="text" id="savings" inputmode="numeric">
+        <label for="incomeAmount">금액 (원)</label>
+        <input type="text" id="incomeAmount" inputmode="numeric" placeholder="예: 3,000,000">
       </div>
+    </div>
+    <button class="add-btn" id="addIncome">수입 추가</button>
+    <div class="field" style="margin-top:16px">
+      <label for="savings">저축할 돈 (원)</label>
+      <input type="text" id="savings" inputmode="numeric">
     </div>
     <div class="field">
       <label for="resetDay">매달 몇 일에 리셋되나요? (1~28일)</label>
       <input type="number" id="resetDay" min="1" max="28">
     </div>
-    <p class="hint">월급에서 저축과 고정비를 빼고, 남은 돈을 리셋까지 남은 날로 나눈 게 맨 위 금액이에요.</p>
+    <p class="hint">수입 합계에서 저축과 고정비를 빼고, 남은 돈을 리셋까지 남은 날로 나눈 게 맨 위 금액이에요. 수입은 추가할 때마다 누적돼요.</p>
   </section>
 
   <!-- 고정비: 한 번 넣어두면 매달 그대로 이어져요 -->
@@ -331,7 +342,7 @@
       본인 상황에 맞게 숫자를 바꿔도 되고, 앱 화면에서 바꿔도 돼요.
    ========================================================== */
 var DEFAULTS = {
-  salary: 0,            // 월급 (앱 화면에서 입력하면 이 브라우저에 저장돼요)
+  incomes: [],          // 수입 목록 [{id, type: 월급|생활비|용돈, amount}] — 추가하면 누적돼요
   savings: 0,           // 저축할 돈
   resetDay: 10,         // 매달 리셋되는 날 (카드 리셋일 등)
   fixed: [],            // 고정비 목록 (앱 화면에서 추가하세요)
@@ -358,7 +369,16 @@ function load() {
 function sanitize(data) {
   var out = JSON.parse(JSON.stringify(DEFAULTS));
   if (!data || typeof data !== "object") return out;
-  if (isFinite(data.salary)) out.salary = Number(data.salary);
+  if (Array.isArray(data.incomes)) {
+    out.incomes = data.incomes.filter(function (i) {
+      return i && isFinite(i.amount);
+    }).map(function (i) {
+      return { id: i.id || Date.now() + Math.random(), type: i.type || "월급", amount: Number(i.amount) };
+    });
+  } else if (isFinite(data.salary) && Number(data.salary) > 0) {
+    // 예전 버전에서 입력한 월급을 수입 목록으로 옮겨요
+    out.incomes = [{ id: 1, type: "월급", amount: Number(data.salary) }];
+  }
   if (isFinite(data.savings)) out.savings = Number(data.savings);
   if (data.resetDay >= 1 && data.resetDay <= 28) out.resetDay = Math.floor(data.resetDay);
   if (Array.isArray(data.fixed)) {
@@ -435,7 +455,8 @@ function calculate() {
   var fixedSum = state.fixed
     .filter(function (f) { return f.on; })
     .reduce(function (s, f) { return s + f.amount; }, 0);
-  var budget = state.salary - state.savings - fixedSum;   // 쓸 수 있는 총액
+  var incomeSum = state.incomes.reduce(function (a, i) { return a + i.amount; }, 0);
+  var budget = incomeSum - state.savings - fixedSum;   // 쓸 수 있는 총액
   var inPeriod = state.expenses.filter(function (e) {
     return e.date >= dateKey(p.start) && e.date < dateKey(p.next);
   });
@@ -473,7 +494,7 @@ function render() {
   $("spentBar").style.width = pct + "%";
 
   // 설정 입력칸 (입력 중인 칸은 건드리지 않아요)
-  setIfNotFocused("salary", c && state.salary ? state.salary.toLocaleString("ko-KR") : "");
+  renderIncomes(c);
   setIfNotFocused("savings", state.savings ? state.savings.toLocaleString("ko-KR") : "");
   setIfNotFocused("resetDay", state.resetDay);
 
@@ -592,6 +613,55 @@ $("addExpense").addEventListener("click", function () {
   save(); render();
 });
 
+/* 수입 목록 그리기 — 수정·삭제 가능 */
+function renderIncomes(c) {
+  $("incomeSum").textContent = won(c ? c.incomeSum : 0);
+  var ul = $("incomeList");
+  ul.innerHTML = "";
+  if (!state.incomes.length) {
+    ul.innerHTML = "<li class='empty'>아직 수입이 없어요. 아래에서 추가해 주세요.</li>";
+    return;
+  }
+  state.incomes.forEach(function (inc) {
+    var li = document.createElement("li");
+    var left = document.createElement("div");
+    left.innerHTML = "<b></b><small>수입</small>";
+    left.querySelector("b").textContent = inc.type;
+    var right = document.createElement("div");
+    right.style.display = "flex"; right.style.alignItems = "center"; right.style.gap = "8px";
+    var amt = document.createElement("b");
+    amt.textContent = "+" + won(inc.amount);
+    amt.style.color = "var(--main)";
+    var edit = document.createElement("button");
+    edit.className = "del"; edit.textContent = "수정";
+    edit.addEventListener("click", function () {
+      var v = prompt(inc.type + " 금액을 수정하세요 (원)", inc.amount.toLocaleString("ko-KR"));
+      if (v === null) return;
+      var n = parseMoney(v);
+      if (!n) { alert("금액을 숫자로 입력해 주세요."); return; }
+      inc.amount = n;
+      save(); render();
+    });
+    var del = document.createElement("button");
+    del.className = "del"; del.textContent = "삭제";
+    del.addEventListener("click", function () {
+      if (!confirm(inc.type + " " + won(inc.amount) + "을 삭제할까요?")) return;
+      state.incomes = state.incomes.filter(function (i) { return i.id !== inc.id; });
+      save(); render();
+    });
+    right.appendChild(amt); right.appendChild(edit); right.appendChild(del);
+    li.appendChild(left); li.appendChild(right);
+    ul.appendChild(li);
+  });
+}
+$("addIncome").addEventListener("click", function () {
+  var amount = parseMoney($("incomeAmount").value);
+  if (!amount) { alert("금액을 입력해 주세요."); return; }
+  state.incomes.push({ id: Date.now(), type: $("incomeType").value, amount: amount });
+  $("incomeAmount").value = "";
+  save(); render();
+});
+
 $("addFixed").addEventListener("click", function () {
   var amount = parseMoney($("fixAmount").value);
   var name = $("fixName").value.trim();
@@ -617,7 +687,7 @@ document.addEventListener("change", function (ev) {
 });
 
 // 설정 입력: 숫자를 치면 쉼표를 붙이고 바로 다시 계산해요
-["salary", "savings"].forEach(function (id) {
+["savings"].forEach(function (id) {
   $(id).addEventListener("input", function () {
     state[id] = parseMoney(this.value);
     this.value = state[id] ? state[id].toLocaleString("ko-KR") : "";
@@ -630,7 +700,7 @@ $("resetDay").addEventListener("input", function () {
 });
 
 // 금액 칸에서도 쉼표 자동 표시
-["expAmount", "fixAmount"].forEach(function (id) {
+["expAmount", "fixAmount", "incomeAmount"].forEach(function (id) {
   $(id).addEventListener("input", function () {
     var v = parseMoney(this.value);
     this.value = v ? v.toLocaleString("ko-KR") : "";
@@ -639,7 +709,7 @@ $("resetDay").addEventListener("input", function () {
 
 // 모든 기록 삭제 — 잘못 눌러도 확인 상자에서 취소하면 안 지워져요
 $("deleteAllBtn").addEventListener("click", function () {
-  if (!confirm("모든 기록을 삭제할까요?\n월급·저축·고정비·쓴 돈 기록이 전부 지워지고 되돌릴 수 없어요.")) return;
+  if (!confirm("모든 기록을 삭제할까요?\n수입·저축·고정비·쓴 돈 기록이 전부 지워지고 되돌릴 수 없어요.")) return;
   state = JSON.parse(JSON.stringify(DEFAULTS));
   save(); render();
 });
@@ -737,7 +807,7 @@ function tryUnlock() {
   }
 }
 $("forgotBtn").addEventListener("click", function () {
-  if (!confirm("비밀번호를 재설정하면 모든 기록이 지워져요.\n월급·저축·고정비·쓴 돈 기록이 전부 사라지고 되돌릴 수 없어요.\n계속할까요?")) return;
+  if (!confirm("비밀번호를 재설정하면 모든 기록이 지워져요.\n수입·저축·고정비·쓴 돈 기록이 전부 사라지고 되돌릴 수 없어요.\n계속할까요?")) return;
   try {
     localStorage.removeItem("my-gagyebu-pin");
     localStorage.removeItem(STORAGE_KEY);

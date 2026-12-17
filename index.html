@@ -420,7 +420,7 @@ var state = load();
 /* ==========================================================
    3. 계산
    ========================================================== */
-function won(n) { return Math.round(n).toLocaleString("ko-KR") + "원"; }
+function won(n) { return Math.round(Number(n) || 0).toLocaleString("ko-KR") + "원"; }
 function parseMoney(text) { return Number(String(text).replace(/[^0-9]/g, "")) || 0; }
 
 // 오늘 날짜(자정 기준)
@@ -463,7 +463,7 @@ function calculate() {
   var spent = inPeriod.reduce(function (s, e) { return s + e.amount; }, 0);
   var remain = budget - spent;                            // 남은 돈
   var perDay = p.daysLeft > 0 ? remain / p.daysLeft : remain;
-  return { p: p, fixedSum: fixedSum, budget: budget,
+  return { p: p, fixedSum: fixedSum, incomeSum: incomeSum, budget: budget,
            inPeriod: inPeriod, spent: spent, remain: remain, perDay: perDay };
 }
 

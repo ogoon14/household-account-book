@@ -23,6 +23,8 @@
 <meta name="theme-color" content="#0e7a5f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="내 가계부">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
 <title>내 가계부</title>
 <style>
   /* ---------- 색상: 여기 값만 바꾸면 전체 색이 바뀌어요 ---------- */
@@ -141,6 +143,9 @@
   .cal .day.today { border-color: var(--main); border-width: 2px; font-weight: 800; }
   .cal .day .spent { display: block; font-size: 10px; color: var(--danger); margin-top: 2px; word-break: break-all; }
   .cal .blank { border: none; }
+  .cal .day.success { background: rgba(47, 158, 68, .16); }
+  .cal .day.fail { background: rgba(214, 69, 65, .16); }
+  .cal .day .face { display: block; font-size: 11px; margin-top: 1px; }
 
   /* 카테고리 그래프 */
   .graph-row { margin-bottom: 14px; }
@@ -487,11 +492,21 @@ function renderCalendar() {
   var lastDate = new Date(y, m + 1, 0).getDate();
   for (var i = 0; i < firstDow; i++) html += "<div class='day blank'></div>";
   var monthSum = 0;
+  // 하루 예산 기준: 쓸 수 있는 총액 ÷ 이번 기간 전체 날 수
+  var c = calculate();
+  var totalDays = Math.round((c.p.next - c.p.start) / 86400000);
+  var dailyBudget = totalDays > 0 ? c.budget / totalDays : 0;
   for (var d = 1; d <= lastDate; d++) {
     var key = dateKey(new Date(y, m, d));
     var spent = byDay[key] || 0;
     monthSum += spent;
-    html += "<div class='day" + (key === dateKey(today()) ? " today" : "") + "'>" + d +
+    // 지난 날과 오늘만 성공/실패 표시 (미래 날짜는 비워둠)
+    var mark = "", face = "";
+    if (dailyBudget > 0 && key <= dateKey(today())) {
+      if (spent <= dailyBudget) { mark = " success"; face = "<span class='face'>😊</span>"; }
+      else { mark = " fail"; face = "<span class='face'>😢</span>"; }
+    }
+    html += "<div class='day" + mark + (key === dateKey(today()) ? " today" : "") + "'>" + d + face +
       (spent ? "<span class='spent'>-" + spent.toLocaleString("ko-KR") + "</span>" : "") + "</div>";
   }
   $("calendar").innerHTML = html;

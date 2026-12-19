@@ -625,8 +625,8 @@ function render() {
     fmtDate(c.p.start) + " ~ " + fmtDate(end) +
     " · 리셋(" + fmtDate(c.p.next) + ")까지 " + c.p.daysLeft + "일";
 
-  // 오늘 이미 쓴 돈이 있으면 큰 숫자는 내일부터 하루 금액으로 보여줘요
-  var fromTomorrow = c.todaySpent > 0 && c.p.daysLeft > 1;
+  // 오늘 한도를 초과했을 때만 큰 숫자를 내일부터 하루 금액으로 보여줘요
+  var fromTomorrow = c.todayOver > 0 && c.p.daysLeft > 1;
   var bigDays = fromTomorrow ? c.p.daysLeft - 1 : c.p.daysLeft;
   $("perDayLabel").textContent = fromTomorrow
     ? "내일부터 하루에 쓸 수 있는 돈" : "오늘부터 하루에 쓸 수 있는 돈";

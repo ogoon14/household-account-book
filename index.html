@@ -186,6 +186,8 @@
   .save-total { font-size: 34px; font-weight: 800; letter-spacing: -1px; margin: 4px 0 2px; color: var(--main); }
   .save-bar { height: 14px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 12px 0 4px; }
   .save-bar > div { height: 100%; background: var(--main); border-radius: 99px; transition: width .3s; }
+  .sum.strong { color: var(--text); font-weight: 800; font-size: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 16px; }
+  .sum.strong b { color: var(--main); font-size: 18px; }
 </style>
 </head>
 <body>
@@ -232,7 +234,7 @@
     <p class="save-total" id="saveTotal">0원</p>
     <div class="save-bar"><div id="saveBar" style="width:0%"></div></div>
     <p class="hint" id="saveRate"></p>
-    <div class="sum"><span>저축목표 합계</span><b id="saveGoal">0원</b></div>
+    <div class="sum strong"><span>🎯 저축목표 합계</span><b id="saveGoal">0원</b></div>
     <div class="sum"><span>실패한 금액</span><b id="saveFail" style="color:var(--danger)">0원</b></div>
     <div class="sum"><span>아직 실제 입력 안 한 목표</span><b id="savePending">0원</b></div>
     <div class="sum"><span>이번 기간 목표</span><b id="savePeriod">0원</b></div>
@@ -749,11 +751,11 @@ function savingItemHtml(v) {
   var when = v.date ? v.date.slice(5).replace("-", "/") + " · " : "";
   var status;
   if (v.actual === null || v.actual === undefined) {
-    status = "목표 " + won(v.amount) + " · 아직 실제 입력 안 함";
+    status = "목표 <b>" + won(v.amount) + "</b>" + " · 아직 실제 입력 안 함";
   } else if (v.actual >= v.amount) {
-    status = "목표 " + won(v.amount) + " · 실제 " + won(v.actual) + " · 성공 🎉";
+    status = "목표 <b>" + won(v.amount) + "</b>" + " · 실제 " + won(v.actual) + " · 성공 🎉";
   } else {
-    status = "목표 " + won(v.amount) + " · 실제 " + won(v.actual) +
+    status = "목표 <b>" + won(v.amount) + "</b>" + " · 실제 " + won(v.actual) +
       " · <span style='color:var(--danger)'>" + won(v.amount - v.actual) + " 실패</span>";
   }
   return "<li><div class='name'>" + esc(v.name) +

@@ -132,6 +132,12 @@
     padding: 4px 12px; min-height: 32px; font-size: 14px;
   }
   .expense-pager button:disabled { opacity: .35; }
+
+  /* 지출 카테고리 필터 */
+  .cat-filter { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .cat-filter::-webkit-scrollbar { display: none; }
+  .cat-filter button { flex: none; background: var(--bg); color: var(--sub); border: 1px solid var(--line); padding: 7px 12px; min-height: 36px; font-size: 13px; border-radius: 99px; }
+  .cat-filter button.on { background: var(--main); color: #fff; border-color: var(--main); }
   .sum { display: flex; justify-content: space-between; font-size: 14px; color: var(--sub); margin-top: 12px; }
   .sum b { color: var(--text); }
 
@@ -308,6 +314,17 @@
     </div>
     <button class="add-btn" id="addExpense">기록 추가</button>
     <div class="sum"><span>이번 기간 쓴 돈</span><b id="spentSum">0원</b></div>
+    <div class="cat-filter" id="catFilter" style="margin-top:12px">
+      <button type="button" data-filter-cat="전체" class="on">전체</button>
+      <button type="button" data-filter-cat="골프">⛳ 골프</button>
+      <button type="button" data-filter-cat="스포츠관람">🏐 스포츠관람</button>
+      <button type="button" data-filter-cat="쇼핑">🛍️ 쇼핑</button>
+      <button type="button" data-filter-cat="외식">🍽️ 외식</button>
+      <button type="button" data-filter-cat="생활비">🧺 생활비</button>
+      <button type="button" data-filter-cat="주유비">⛽ 주유비</button>
+      <button type="button" data-filter-cat="기타">기타</button>
+    </div>
+    <p class="hint" id="filterInfo" style="margin:0 0 4px"></p>
     <div id="expenseList" class="expense-pages" aria-label="쓴 돈 기록 목록"></div>
     <div id="expensePager" class="expense-pager" hidden>
       <button type="button" id="expensePrev" aria-label="이전 기록 페이지">‹ 이전</button>
@@ -560,6 +577,7 @@ function esc(text) {
 
 var expensePage = 0;          // 지금 보고 있는 지출 기록 페이지 (0부터)
 var resetExpensePage = false; // 새 기록을 추가하면 첫 페이지로 돌아가요
+var expenseFilter = "전체";    // 지출 목록 카테고리 필터
 
 function updateExpensePager() {
   var el = $("expenseList");
@@ -595,8 +613,17 @@ function render() {
 
   // 지출 목록 (최신순)
   $("spentSum").textContent = won(c.spent);
-  var list = c.inPeriod.slice().sort(function (a, b) {
+  var allList = c.inPeriod.slice().sort(function (a, b) {
     return a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id;
+  });
+  var list = expenseFilter === "전체" ? allList
+    : allList.filter(function (e) { return (e.category || "기타") === expenseFilter; });
+  var filterSum = list.reduce(function (a, e) { return a + e.amount; }, 0);
+  $("filterInfo").textContent = expenseFilter === "전체"
+    ? "전체 " + list.length + "건 · " + won(filterSum)
+    : expenseFilter + " " + list.length + "건 · " + won(filterSum);
+  document.querySelectorAll("[data-filter-cat]").forEach(function (b) {
+    b.classList.toggle("on", b.getAttribute("data-filter-cat") === expenseFilter);
   });
   var expensePages = [];
   for (var pi = 0; pi < list.length; pi += 5) {
@@ -612,7 +639,7 @@ function render() {
         "<small>" + esc(e.date.slice(5).replace("-", "/")) + " · " + esc(e.category || "기타") + "</small></div>" +
         "<span class='money'>" + won(e.amount) + "</span>" +
         "<button class='del' data-del-expense='" + e.id + "'>삭제</button></li>";
-    }).join("") : "<li class='empty'>아직 기록이 없어요.</li>") + "</ul>";
+    }).join("") : "<li class='empty'>" + (expenseFilter === "전체" ? "아직 기록이 없어요." : expenseFilter + " 기록이 없어요.") + "</li>") + "</ul>";
   }).join("");
   $("expensePager").hidden = expensePages.length <= 1;
   $("expensePageInfo").textContent = (expensePage + 1) + " / " + expensePages.length;
@@ -757,6 +784,7 @@ $("addExpense").addEventListener("click", function () {
   });
   $("expName").value = ""; $("expAmount").value = "";
   resetExpensePage = true;
+  expenseFilter = "전체";
   save(); render();
 });
 
@@ -846,6 +874,13 @@ $("addFixed").addEventListener("click", function () {
 
 // 목록 안 삭제·토글 (이벤트 위임)
 document.addEventListener("click", function (ev) {
+  var filterCat = ev.target.getAttribute && ev.target.getAttribute("data-filter-cat");
+  if (filterCat) {
+    expenseFilter = filterCat;
+    expensePage = 0;
+    render();
+    return;
+  }
   var delE = ev.target.getAttribute("data-del-expense");
   var delF = ev.target.getAttribute("data-del-fixed");
   var editS = ev.target.getAttribute("data-edit-saving");

@@ -228,16 +228,20 @@
   <!-- 저축현황 화면 -->
   <section class="card" id="saveCard" hidden>
     <h2>🐷 저축현황</h2>
-    <p class="label" style="color:var(--sub);font-size:14px;margin:0">총 저축</p>
+    <p class="label" style="color:var(--sub);font-size:14px;margin:0">실제 저축 성공한 금액</p>
     <p class="save-total" id="saveTotal">0원</p>
     <div class="save-bar"><div id="saveBar" style="width:0%"></div></div>
     <p class="hint" id="saveRate"></p>
-    <div class="sum"><span>수입 합계</span><b id="saveIncome">0원</b></div>
-    <div class="sum"><span>이번 기간 저축</span><b id="savePeriod">0원</b></div>
-    <div class="sum"><span>저축 건수</span><b id="saveCount">0건</b></div>
+    <div class="sum"><span>저축목표 합계</span><b id="saveGoal">0원</b></div>
+    <div class="sum"><span>실패한 금액</span><b id="saveFail" style="color:var(--danger)">0원</b></div>
+    <div class="sum"><span>아직 실제 입력 안 한 목표</span><b id="savePending">0원</b></div>
+    <div class="sum"><span>이번 기간 목표</span><b id="savePeriod">0원</b></div>
+    <div class="sum"><span>이번 기간 실제 성공</span><b id="savePeriodActual">0원</b></div>
+    <div class="sum"><span>이번 기간 실패</span><b id="savePeriodFail" style="color:var(--danger)">0원</b></div>
+    <div class="sum"><span>저축목표 건수</span><b id="saveCount">0건</b></div>
     <h2 style="margin-top:20px">저축 내역</h2>
     <ul id="saveStatusList"></ul>
-    <p class="hint">저축은 홈 화면 수입 아래에서 이름과 금액을 넣고 '저축 추가'를 누르면 여기에 쌓여요. 수입에서 저축을 뺀 돈으로 하루 쓸 수 있는 돈이 계산돼요.</p>
+    <p class="hint">저축목표는 홈에서 이름과 목표 금액을 넣고 '저축목표 추가'를 누르면 쌓여요. 실제로 저축한 뒤에는 내역에서 '실제입력'을 눌러 실제 금액을 넣어주세요. 목표보다 적으면 모자란 만큼 실패한 금액으로 보여요. 하루 쓸 수 있는 돈은 수입에서 저축목표를 빼고 계산해요.</p>
   </section>
 
   <!-- 달력 화면 -->
@@ -353,25 +357,27 @@
       </div>
     </div>
     <button class="add-btn" id="addIncome">수입 추가</button>
-    <h2 style="margin-top:22px">저축</h2>
+    <h2 style="margin-top:22px">저축목표</h2>
     <ul id="savingsList"></ul>
-    <div class="sum"><span>저축 합계</span><b id="savingsSum">0원</b></div>
+    <div class="sum"><span>저축목표 합계</span><b id="savingsSum">0원</b></div>
+    <div class="sum"><span>실제 저축 성공</span><b id="savingsActualSum">0원</b></div>
+    <div class="sum"><span>실패한 금액</span><b id="savingsFailSum" style="color:var(--danger)">0원</b></div>
     <div class="row" style="margin-top:14px">
       <div class="field">
         <label for="savingName">이름</label>
-        <input type="text" id="savingName" placeholder="예: 적금, 비상금">
+        <input type="text" id="savingName" placeholder="예: 12월 적금, 비상금">
       </div>
       <div class="field">
-        <label for="savingAmount">금액 (원)</label>
+        <label for="savingAmount">목표 금액 (원)</label>
         <input type="text" id="savingAmount" inputmode="numeric" placeholder="예: 500,000">
       </div>
     </div>
-    <button class="add-btn" id="addSaving">저축 추가</button>
+    <button class="add-btn" id="addSaving">저축목표 추가</button>
     <div class="field">
       <label for="resetDay">매달 몇 일에 리셋되나요? (1~28일)</label>
       <input type="number" id="resetDay" min="1" max="28">
     </div>
-    <p class="hint">수입 합계에서 저축 합계와 고정비를 빼고, 남은 돈을 리셋까지 남은 날로 나눈 게 맨 위 금액이에요. 수입과 저축은 추가할 때마다 누적돼요.</p>
+    <p class="hint">수입 합계에서 저축목표 합계와 고정비를 빼고, 남은 돈을 리셋까지 남은 날로 나눈 게 맨 위 금액이에요. 수입과 저축목표는 추가할 때마다 누적돼요. 실제로 저축한 금액은 내역의 실제입력으로 넣어주세요.</p>
   </section>
 
   <!-- 고정비: 한 번 넣어두면 매달 그대로 이어져요 -->
@@ -419,7 +425,7 @@
 var DEFAULTS = {
   incomes: [],          // 수입 목록 [{id, type: 월급|생활비|용돈, amount}] — 추가하면 누적돼요
   savings: 0,           // 예전 버전 저축 합계 (아래 목록으로 옮겨져요)
-  savingsList: [],      // 저축 목록 [{id, name, amount, date}] — 추가하면 누적돼요
+  savingsList: [],      // 저축목표 목록 [{id, name, amount:목표, actual:실제(null=미입력), date}]
   resetDay: 10,         // 매달 리셋되는 날 (카드 리셋일 등)
   fixed: [],            // 고정비 목록 (앱 화면에서 추가하세요)
   expenses: []          // 쓴 돈 기록 { id, name, amount, date }
@@ -461,8 +467,9 @@ function sanitize(data) {
     }).map(function (v, i) {
       return {
         id: isFinite(v.id) ? Number(v.id) : i + 1,
-        name: String(v.name || "저축"),
+        name: String(v.name || "저축목표"),
         amount: Number(v.amount),
+        actual: isFinite(v.actual) && v.actual !== null ? Number(v.actual) : null,
         date: /^\d{4}-\d{2}-\d{2}$/.test(String(v.date)) ? String(v.date) : ""
       };
     });
@@ -470,7 +477,7 @@ function sanitize(data) {
     // 예전 버전에서 입력한 저축할 돈을 저축 목록으로 옮겨요
     var now = new Date();
     var key = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
-    out.savingsList = [{ id: 1, name: "저축", amount: Number(data.savings), date: key }];
+    out.savingsList = [{ id: 1, name: "저축목표", amount: Number(data.savings), actual: null, date: key }];
   }
   out.savings = out.savingsList.reduce(function (a, v) { return a + v.amount; }, 0);
   if (data.resetDay >= 1 && data.resetDay <= 28) out.resetDay = Math.floor(data.resetDay);
@@ -553,6 +560,15 @@ function calculate() {
     .reduce(function (s, f) { return s + f.amount; }, 0);
   var incomeSum = state.incomes.reduce(function (a, i) { return a + i.amount; }, 0);
   var savingsSum = state.savingsList.reduce(function (a, v) { return a + v.amount; }, 0);
+  var savingsActual = state.savingsList.reduce(function (a, v) {
+    return a + (v.actual === null || v.actual === undefined ? 0 : v.actual);
+  }, 0);
+  var savingsFail = state.savingsList.reduce(function (a, v) {
+    return a + (v.actual === null || v.actual === undefined ? 0 : Math.max(0, v.amount - v.actual));
+  }, 0);
+  var savingsPending = state.savingsList.reduce(function (a, v) {
+    return a + (v.actual === null || v.actual === undefined ? v.amount : 0);
+  }, 0);
   state.savings = savingsSum;
   var budget = incomeSum - savingsSum - fixedSum;   // 쓸 수 있는 총액
   var inPeriod = state.expenses.filter(function (e) {
@@ -561,7 +577,7 @@ function calculate() {
   var spent = inPeriod.reduce(function (s, e) { return s + e.amount; }, 0);
   var remain = budget - spent;                            // 남은 돈
   var perDay = p.daysLeft > 0 ? remain / p.daysLeft : remain;
-  return { p: p, fixedSum: fixedSum, incomeSum: incomeSum, savingsSum: savingsSum, budget: budget,
+  return { p: p, fixedSum: fixedSum, incomeSum: incomeSum, savingsSum: savingsSum, savingsActual: savingsActual, savingsFail: savingsFail, savingsPending: savingsPending, budget: budget,
            inPeriod: inPeriod, spent: spent, remain: remain, perDay: perDay };
 }
 
@@ -731,35 +747,54 @@ function renderGraph() {
 /* 저축 목록 그리기 — 홈과 저축현황 양쪽, 수정·삭제 가능 */
 function savingItemHtml(v) {
   var when = v.date ? v.date.slice(5).replace("-", "/") + " · " : "";
+  var status;
+  if (v.actual === null || v.actual === undefined) {
+    status = "목표 " + won(v.amount) + " · 아직 실제 입력 안 함";
+  } else if (v.actual >= v.amount) {
+    status = "목표 " + won(v.amount) + " · 실제 " + won(v.actual) + " · 성공 🎉";
+  } else {
+    status = "목표 " + won(v.amount) + " · 실제 " + won(v.actual) +
+      " · <span style='color:var(--danger)'>" + won(v.amount - v.actual) + " 실패</span>";
+  }
   return "<li><div class='name'>" + esc(v.name) +
-    "<small>" + when + "저축</small></div>" +
-    "<span class='money' style='color:var(--main)'>+" + won(v.amount) + "</span>" +
+    "<small>" + when + status + "</small></div>" +
+    "<button class='del' data-actual-saving='" + v.id + "'>실제입력</button>" +
     "<button class='del' data-edit-saving='" + v.id + "'>수정</button>" +
     "<button class='del' data-del-saving='" + v.id + "'>삭제</button></li>";
 }
 function renderSavings(c) {
   $("savingsSum").textContent = won(c ? c.savingsSum : 0);
+  $("savingsActualSum").textContent = won(c ? c.savingsActual : 0);
+  $("savingsFailSum").textContent = won(c ? c.savingsFail : 0);
   var list = state.savingsList.slice().sort(function (a, b) { return b.id - a.id; });
   $("savingsList").innerHTML = list.length ? list.map(savingItemHtml).join("")
-    : "<li class='empty'>아직 저축이 없어요. 아래에서 추가해 주세요.</li>";
+    : "<li class='empty'>아직 저축목표가 없어요. 아래에서 추가해 주세요.</li>";
 }
 function renderSaveStatus(c) {
   c = c || calculate();
-  $("saveTotal").textContent = won(c.savingsSum);
-  var rate = c.incomeSum > 0 ? Math.round(c.savingsSum / c.incomeSum * 100) : 0;
+  $("saveTotal").textContent = won(c.savingsActual);
+  var rate = c.savingsSum > 0 ? Math.round(c.savingsActual / c.savingsSum * 100) : 0;
   $("saveBar").style.width = Math.min(100, rate) + "%";
-  $("saveRate").textContent = c.incomeSum > 0
-    ? "수입의 " + rate + "%를 저축했어요 🐷"
-    : "수입을 먼저 추가하면 저축률이 보여요.";
-  $("saveIncome").textContent = won(c.incomeSum);
-  var periodSum = state.savingsList.filter(function (v) {
+  $("saveRate").textContent = c.savingsSum > 0
+    ? "저축목표의 " + rate + "%를 실제로 저축했어요 🐷"
+    : "저축목표를 먼저 추가해 주세요.";
+  $("saveGoal").textContent = won(c.savingsSum);
+  $("saveFail").textContent = won(c.savingsFail);
+  $("savePending").textContent = won(c.savingsPending);
+  var inPeriod = state.savingsList.filter(function (v) {
     return v.date >= dateKey(c.p.start) && v.date < dateKey(c.p.next);
-  }).reduce(function (a, v) { return a + v.amount; }, 0);
-  $("savePeriod").textContent = won(periodSum);
+  });
+  $("savePeriod").textContent = won(inPeriod.reduce(function (a, v) { return a + v.amount; }, 0));
+  $("savePeriodActual").textContent = won(inPeriod.reduce(function (a, v) {
+    return a + (v.actual === null || v.actual === undefined ? 0 : v.actual);
+  }, 0));
+  $("savePeriodFail").textContent = won(inPeriod.reduce(function (a, v) {
+    return a + (v.actual === null || v.actual === undefined ? 0 : Math.max(0, v.amount - v.actual));
+  }, 0));
   $("saveCount").textContent = state.savingsList.length + "건";
   var list = state.savingsList.slice().sort(function (a, b) { return b.id - a.id; });
   $("saveStatusList").innerHTML = list.length ? list.map(savingItemHtml).join("")
-    : "<li class='empty'>아직 저축 내역이 없어요.</li>";
+    : "<li class='empty'>아직 저축목표 내역이 없어요.</li>";
 }
 
 function setIfNotFocused(id, value) {
@@ -852,11 +887,12 @@ $("addIncome").addEventListener("click", function () {
 
 $("addSaving").addEventListener("click", function () {
   var amount = parseMoney($("savingAmount").value);
-  if (!amount) { alert("저축 금액을 입력해 주세요."); $("savingAmount").focus(); return; }
+  if (!amount) { alert("저축목표 금액을 입력해 주세요."); $("savingAmount").focus(); return; }
   state.savingsList.push({
     id: nextId(),
-    name: $("savingName").value.trim() || "저축",
+    name: $("savingName").value.trim() || "저축목표",
     amount: amount,
+    actual: null,
     date: dateKey(today())
   });
   $("savingName").value = ""; $("savingAmount").value = "";
@@ -883,12 +919,25 @@ document.addEventListener("click", function (ev) {
   }
   var delE = ev.target.getAttribute("data-del-expense");
   var delF = ev.target.getAttribute("data-del-fixed");
+  var actualS = ev.target.getAttribute("data-actual-saving");
+  if (actualS) {
+    var aTarget = state.savingsList.filter(function (v) { return v.id == actualS; })[0];
+    if (aTarget) {
+      var cur = (aTarget.actual === null || aTarget.actual === undefined) ? "" : aTarget.actual.toLocaleString("ko-KR");
+      var av = prompt(aTarget.name + " 실제로 저축한 금액을 입력하세요 (원)\n목표는 " + won(aTarget.amount) + "이에요. 비워두면 미입력으로 돌아가요.", cur);
+      if (av !== null) {
+        aTarget.actual = av.trim() === "" ? null : parseMoney(av);
+        save(); render();
+      }
+    }
+    return;
+  }
   var editS = ev.target.getAttribute("data-edit-saving");
   var delS = ev.target.getAttribute("data-del-saving");
   if (editS) {
     var target = state.savingsList.filter(function (v) { return v.id == editS; })[0];
     if (target) {
-      var v2 = prompt(target.name + " 금액을 수정하세요 (원)", target.amount.toLocaleString("ko-KR"));
+      var v2 = prompt(target.name + " 목표 금액을 수정하세요 (원)", target.amount.toLocaleString("ko-KR"));
       if (v2 !== null) {
         var n2 = parseMoney(v2);
         if (!n2) { alert("금액을 숫자로 입력해 주세요."); return; }

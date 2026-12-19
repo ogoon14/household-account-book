@@ -263,7 +263,7 @@
   <section class="card hero" id="heroCard">
     <div class="hero-top">
       <div>
-        <p class="label">오늘부터 하루에 쓸 수 있는 돈</p>
+        <p class="label" id="perDayLabel">오늘부터 하루에 쓸 수 있는 돈</p>
         <p class="amount" id="perDay">0원</p>
         <p class="detail" id="heroDetail"></p>
       </div>
@@ -625,9 +625,14 @@ function render() {
     fmtDate(c.p.start) + " ~ " + fmtDate(end) +
     " · 리셋(" + fmtDate(c.p.next) + ")까지 " + c.p.daysLeft + "일";
 
-  $("perDay").textContent = won(c.perDay);
+  // 오늘 이미 쓴 돈이 있으면 큰 숫자는 내일부터 하루 금액으로 보여줘요
+  var fromTomorrow = c.todaySpent > 0 && c.p.daysLeft > 1;
+  var bigDays = fromTomorrow ? c.p.daysLeft - 1 : c.p.daysLeft;
+  $("perDayLabel").textContent = fromTomorrow
+    ? "내일부터 하루에 쓸 수 있는 돈" : "오늘부터 하루에 쓸 수 있는 돈";
+  $("perDay").textContent = won(bigDays > 0 ? c.remain / bigDays : c.remain);
   var heroHtml =
-    "남은 돈 " + won(c.remain) + " ÷ " + c.p.daysLeft + "일<br>" +
+    "남은 돈 " + won(c.remain) + " ÷ " + bigDays + "일" + (fromTomorrow ? " (내일부터)" : "") + "<br>" +
     "쓸 수 있는 총액 " + won(c.budget) + " 중 " + won(c.spent) + " 썼어요<br>" +
     "오늘 쓴 돈 " + won(c.todaySpent) + " / 오늘 한도 " + won(c.todayAllowance);
   if (c.todayOver > 0) {

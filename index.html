@@ -263,7 +263,7 @@
   <section class="card hero" id="heroCard">
     <div class="hero-top">
       <div>
-        <p class="label" id="perDayLabel">오늘부터 하루에 쓸 수 있는 돈</p>
+        <p class="label" id="perDayLabel">오늘 하루에 쓸 수 있는 돈</p>
         <p class="amount" id="perDay">0원</p>
         <p class="detail" id="heroDetail"></p>
       </div>
@@ -586,10 +586,12 @@ function calculate() {
   var todaySpent = inPeriod.filter(function (e) { return e.date === todayKey; })
     .reduce(function (a, e) { return a + e.amount; }, 0);
   var todayAllowance = p.daysLeft > 0 ? (budget - spentBeforeToday) / p.daysLeft : budget - spentBeforeToday;
-  var todayOver = Math.max(0, todaySpent - todayAllowance);
+  var todayRemaining = todayAllowance - todaySpent;   // 오늘 한도에서 오늘 쓴 돈을 뺀 금액
+  var todayOver = todaySpent > 0 ? Math.max(0, todaySpent - todayAllowance) : 0;
   return { p: p, fixedSum: fixedSum, incomeSum: incomeSum, savingsSum: savingsSum, savingsActual: savingsActual, savingsFail: savingsFail, savingsPending: savingsPending, budget: budget,
            inPeriod: inPeriod, spent: spent, remain: remain, perDay: perDay,
-           todaySpent: todaySpent, todayAllowance: todayAllowance, todayOver: todayOver };
+           todaySpent: todaySpent, todayAllowance: todayAllowance,
+           todayRemaining: todayRemaining, todayOver: todayOver };
 }
 
 /* ==========================================================
@@ -625,16 +627,24 @@ function render() {
     fmtDate(c.p.start) + " ~ " + fmtDate(end) +
     " · 리셋(" + fmtDate(c.p.next) + ")까지 " + c.p.daysLeft + "일";
 
-  // 오늘 한도를 초과했을 때만 큰 숫자를 내일부터 하루 금액으로 보여줘요
+  // 큰 숫자는 오늘 한도에서 오늘 쓴 돈을 뺀 금액이에요.
+  // 오늘 한도를 초과했을 때만 내일부터 하루 금액으로 바꿔 보여줘요.
   var fromTomorrow = c.todayOver > 0 && c.p.daysLeft > 1;
   var bigDays = fromTomorrow ? c.p.daysLeft - 1 : c.p.daysLeft;
   $("perDayLabel").textContent = fromTomorrow
-    ? "내일부터 하루에 쓸 수 있는 돈" : "오늘부터 하루에 쓸 수 있는 돈";
-  $("perDay").textContent = won(bigDays > 0 ? c.remain / bigDays : c.remain);
+    ? "내일부터 하루에 쓸 수 있는 돈"
+    : (c.todaySpent > 0 ? "오늘 더 쓸 수 있는 돈" : "오늘 하루에 쓸 수 있는 돈");
+  $("perDay").textContent = won(fromTomorrow
+    ? (bigDays > 0 ? c.remain / bigDays : c.remain)
+    : Math.max(0, c.todayRemaining));
   var heroHtml =
-    "남은 돈 " + won(c.remain) + " ÷ " + bigDays + "일" + (fromTomorrow ? " (내일부터)" : "") + "<br>" +
-    "쓸 수 있는 총액 " + won(c.budget) + " 중 " + won(c.spent) + " 썼어요<br>" +
-    "오늘 쓴 돈 " + won(c.todaySpent) + " / 오늘 한도 " + won(c.todayAllowance);
+    (fromTomorrow
+      ? "남은 돈 " + won(c.remain) + " ÷ " + bigDays + "일 (내일부터)<br>"
+      : "오늘 한도 " + won(c.todayAllowance) + " - 오늘 쓴 돈 " + won(c.todaySpent) + "<br>") +
+    "쓸 수 있는 총액 " + won(c.budget) + " 중 " + won(c.spent) + " 썼어요" +
+    (fromTomorrow
+      ? "<br>오늘 쓴 돈 " + won(c.todaySpent) + " / 오늘 한도 " + won(c.todayAllowance)
+      : "");
   if (c.todayOver > 0) {
     heroHtml += "<br><b>⚠️ 오늘 " + won(c.todayOver) + " 초과했어요</b>";
   }

@@ -153,7 +153,7 @@
 
   /* 메뉴 바 */
   .menu { display: flex; gap: 8px; margin: 0 0 14px; }
-  .menu button { flex: 1; background: var(--card); color: var(--sub); border: 1px solid var(--line); }
+  .menu button { flex: 1; background: var(--card); color: var(--sub); border: 1px solid var(--line); padding: 12px 2px; font-size: 14px; white-space: nowrap; }
   .menu button.on { background: var(--main); color: #fff; border-color: var(--main); }
 
   /* 달력 */
@@ -175,6 +175,11 @@
   .graph-row .g-label { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px; }
   .graph-bar { height: 18px; background: var(--line); border-radius: 99px; overflow: hidden; }
   .graph-bar > div { height: 100%; border-radius: 99px; transition: width .3s; }
+
+  /* 저축현황 */
+  .save-total { font-size: 34px; font-weight: 800; letter-spacing: -1px; margin: 4px 0 2px; color: var(--main); }
+  .save-bar { height: 14px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 12px 0 4px; }
+  .save-bar > div { height: 100%; background: var(--main); border-radius: 99px; transition: width .3s; }
 </style>
 </head>
 <body>
@@ -204,6 +209,7 @@
     <button id="tabHome" class="on">🏠 홈</button>
     <button id="tabCal">📅 달력</button>
     <button id="tabGraph">📊 사용처</button>
+    <button id="tabSave">🐷 저축현황</button>
   </nav>
 
   <!-- 그래프 화면 -->
@@ -211,6 +217,21 @@
     <h2>사용처</h2>
     <div id="graph"></div>
     <div class="sum"><span>이번 기간 쓴 돈</span><b id="graphSum">0원</b></div>
+  </section>
+
+  <!-- 저축현황 화면 -->
+  <section class="card" id="saveCard" hidden>
+    <h2>🐷 저축현황</h2>
+    <p class="label" style="color:var(--sub);font-size:14px;margin:0">총 저축</p>
+    <p class="save-total" id="saveTotal">0원</p>
+    <div class="save-bar"><div id="saveBar" style="width:0%"></div></div>
+    <p class="hint" id="saveRate"></p>
+    <div class="sum"><span>수입 합계</span><b id="saveIncome">0원</b></div>
+    <div class="sum"><span>이번 기간 저축</span><b id="savePeriod">0원</b></div>
+    <div class="sum"><span>저축 건수</span><b id="saveCount">0건</b></div>
+    <h2 style="margin-top:20px">저축 내역</h2>
+    <ul id="saveStatusList"></ul>
+    <p class="hint">저축은 홈 화면 수입 아래에서 이름과 금액을 넣고 '저축 추가'를 누르면 여기에 쌓여요. 수입에서 저축을 뺀 돈으로 하루 쓸 수 있는 돈이 계산돼요.</p>
   </section>
 
   <!-- 달력 화면 -->
@@ -315,15 +336,25 @@
       </div>
     </div>
     <button class="add-btn" id="addIncome">수입 추가</button>
-    <div class="field" style="margin-top:16px">
-      <label for="savings">저축할 돈 (원)</label>
-      <input type="text" id="savings" inputmode="numeric">
+    <h2 style="margin-top:22px">저축</h2>
+    <ul id="savingsList"></ul>
+    <div class="sum"><span>저축 합계</span><b id="savingsSum">0원</b></div>
+    <div class="row" style="margin-top:14px">
+      <div class="field">
+        <label for="savingName">이름</label>
+        <input type="text" id="savingName" placeholder="예: 적금, 비상금">
+      </div>
+      <div class="field">
+        <label for="savingAmount">금액 (원)</label>
+        <input type="text" id="savingAmount" inputmode="numeric" placeholder="예: 500,000">
+      </div>
     </div>
+    <button class="add-btn" id="addSaving">저축 추가</button>
     <div class="field">
       <label for="resetDay">매달 몇 일에 리셋되나요? (1~28일)</label>
       <input type="number" id="resetDay" min="1" max="28">
     </div>
-    <p class="hint">수입 합계에서 저축과 고정비를 빼고, 남은 돈을 리셋까지 남은 날로 나눈 게 맨 위 금액이에요. 수입은 추가할 때마다 누적돼요.</p>
+    <p class="hint">수입 합계에서 저축 합계와 고정비를 빼고, 남은 돈을 리셋까지 남은 날로 나눈 게 맨 위 금액이에요. 수입과 저축은 추가할 때마다 누적돼요.</p>
   </section>
 
   <!-- 고정비: 한 번 넣어두면 매달 그대로 이어져요 -->
@@ -370,7 +401,8 @@
    ========================================================== */
 var DEFAULTS = {
   incomes: [],          // 수입 목록 [{id, type: 월급|생활비|용돈, amount}] — 추가하면 누적돼요
-  savings: 0,           // 저축할 돈
+  savings: 0,           // 예전 버전 저축 합계 (아래 목록으로 옮겨져요)
+  savingsList: [],      // 저축 목록 [{id, name, amount, date}] — 추가하면 누적돼요
   resetDay: 10,         // 매달 리셋되는 날 (카드 리셋일 등)
   fixed: [],            // 고정비 목록 (앱 화면에서 추가하세요)
   expenses: []          // 쓴 돈 기록 { id, name, amount, date }
@@ -406,7 +438,24 @@ function sanitize(data) {
     // 예전 버전에서 입력한 월급을 수입 목록으로 옮겨요
     out.incomes = [{ id: 1, type: "월급", amount: Number(data.salary) }];
   }
-  if (isFinite(data.savings)) out.savings = Number(data.savings);
+  if (Array.isArray(data.savingsList)) {
+    out.savingsList = data.savingsList.filter(function (v) {
+      return v && isFinite(v.amount) && Number(v.amount) > 0;
+    }).map(function (v, i) {
+      return {
+        id: isFinite(v.id) ? Number(v.id) : i + 1,
+        name: String(v.name || "저축"),
+        amount: Number(v.amount),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(String(v.date)) ? String(v.date) : ""
+      };
+    });
+  } else if (isFinite(data.savings) && Number(data.savings) > 0) {
+    // 예전 버전에서 입력한 저축할 돈을 저축 목록으로 옮겨요
+    var now = new Date();
+    var key = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+    out.savingsList = [{ id: 1, name: "저축", amount: Number(data.savings), date: key }];
+  }
+  out.savings = out.savingsList.reduce(function (a, v) { return a + v.amount; }, 0);
   if (data.resetDay >= 1 && data.resetDay <= 28) out.resetDay = Math.floor(data.resetDay);
   if (Array.isArray(data.fixed)) {
     out.fixed = data.fixed
@@ -439,6 +488,9 @@ function sanitize(data) {
   return out;
 }
 function save() {
+  if (Array.isArray(state.savingsList)) {
+    state.savings = state.savingsList.reduce(function (a, v) { return a + v.amount; }, 0);
+  }
   memoryFallback = state;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
 }
@@ -483,14 +535,16 @@ function calculate() {
     .filter(function (f) { return f.on; })
     .reduce(function (s, f) { return s + f.amount; }, 0);
   var incomeSum = state.incomes.reduce(function (a, i) { return a + i.amount; }, 0);
-  var budget = incomeSum - state.savings - fixedSum;   // 쓸 수 있는 총액
+  var savingsSum = state.savingsList.reduce(function (a, v) { return a + v.amount; }, 0);
+  state.savings = savingsSum;
+  var budget = incomeSum - savingsSum - fixedSum;   // 쓸 수 있는 총액
   var inPeriod = state.expenses.filter(function (e) {
     return e.date >= dateKey(p.start) && e.date < dateKey(p.next);
   });
   var spent = inPeriod.reduce(function (s, e) { return s + e.amount; }, 0);
   var remain = budget - spent;                            // 남은 돈
   var perDay = p.daysLeft > 0 ? remain / p.daysLeft : remain;
-  return { p: p, fixedSum: fixedSum, incomeSum: incomeSum, budget: budget,
+  return { p: p, fixedSum: fixedSum, incomeSum: incomeSum, savingsSum: savingsSum, budget: budget,
            inPeriod: inPeriod, spent: spent, remain: remain, perDay: perDay };
 }
 
@@ -536,7 +590,7 @@ function render() {
 
   // 설정 입력칸 (입력 중인 칸은 건드리지 않아요)
   renderIncomes(c);
-  setIfNotFocused("savings", state.savings ? state.savings.toLocaleString("ko-KR") : "");
+  renderSavings(c);
   setIfNotFocused("resetDay", state.resetDay);
 
   // 지출 목록 (최신순)
@@ -579,6 +633,7 @@ function render() {
 
   if (!$("calCard").hidden) renderCalendar();
   if (!$("graphCard").hidden) renderGraph();
+  if (!$("saveCard").hidden) renderSaveStatus(c);
 }
 
 /* 달력 그리기 — 날짜마다 그날 쓴 돈 합계를 표시해요 */
@@ -644,6 +699,40 @@ function renderGraph() {
       "<div class='graph-bar'><div style='width:" + (v / max * 100) + "%;background:" + cat.color + "'></div></div></div>";
   }).join("");
   $("graphSum").textContent = won(c.spent);
+}
+
+/* 저축 목록 그리기 — 홈과 저축현황 양쪽, 수정·삭제 가능 */
+function savingItemHtml(v) {
+  var when = v.date ? v.date.slice(5).replace("-", "/") + " · " : "";
+  return "<li><div class='name'>" + esc(v.name) +
+    "<small>" + when + "저축</small></div>" +
+    "<span class='money' style='color:var(--main)'>+" + won(v.amount) + "</span>" +
+    "<button class='del' data-edit-saving='" + v.id + "'>수정</button>" +
+    "<button class='del' data-del-saving='" + v.id + "'>삭제</button></li>";
+}
+function renderSavings(c) {
+  $("savingsSum").textContent = won(c ? c.savingsSum : 0);
+  var list = state.savingsList.slice().sort(function (a, b) { return b.id - a.id; });
+  $("savingsList").innerHTML = list.length ? list.map(savingItemHtml).join("")
+    : "<li class='empty'>아직 저축이 없어요. 아래에서 추가해 주세요.</li>";
+}
+function renderSaveStatus(c) {
+  c = c || calculate();
+  $("saveTotal").textContent = won(c.savingsSum);
+  var rate = c.incomeSum > 0 ? Math.round(c.savingsSum / c.incomeSum * 100) : 0;
+  $("saveBar").style.width = Math.min(100, rate) + "%";
+  $("saveRate").textContent = c.incomeSum > 0
+    ? "수입의 " + rate + "%를 저축했어요 🐷"
+    : "수입을 먼저 추가하면 저축률이 보여요.";
+  $("saveIncome").textContent = won(c.incomeSum);
+  var periodSum = state.savingsList.filter(function (v) {
+    return v.date >= dateKey(c.p.start) && v.date < dateKey(c.p.next);
+  }).reduce(function (a, v) { return a + v.amount; }, 0);
+  $("savePeriod").textContent = won(periodSum);
+  $("saveCount").textContent = state.savingsList.length + "건";
+  var list = state.savingsList.slice().sort(function (a, b) { return b.id - a.id; });
+  $("saveStatusList").innerHTML = list.length ? list.map(savingItemHtml).join("")
+    : "<li class='empty'>아직 저축 내역이 없어요.</li>";
 }
 
 function setIfNotFocused(id, value) {
@@ -733,6 +822,19 @@ $("addIncome").addEventListener("click", function () {
   save(); render();
 });
 
+$("addSaving").addEventListener("click", function () {
+  var amount = parseMoney($("savingAmount").value);
+  if (!amount) { alert("저축 금액을 입력해 주세요."); $("savingAmount").focus(); return; }
+  state.savingsList.push({
+    id: nextId(),
+    name: $("savingName").value.trim() || "저축",
+    amount: amount,
+    date: dateKey(today())
+  });
+  $("savingName").value = ""; $("savingAmount").value = "";
+  save(); render();
+});
+
 $("addFixed").addEventListener("click", function () {
   var amount = parseMoney($("fixAmount").value);
   var name = $("fixName").value.trim();
@@ -746,6 +848,28 @@ $("addFixed").addEventListener("click", function () {
 document.addEventListener("click", function (ev) {
   var delE = ev.target.getAttribute("data-del-expense");
   var delF = ev.target.getAttribute("data-del-fixed");
+  var editS = ev.target.getAttribute("data-edit-saving");
+  var delS = ev.target.getAttribute("data-del-saving");
+  if (editS) {
+    var target = state.savingsList.filter(function (v) { return v.id == editS; })[0];
+    if (target) {
+      var v2 = prompt(target.name + " 금액을 수정하세요 (원)", target.amount.toLocaleString("ko-KR"));
+      if (v2 !== null) {
+        var n2 = parseMoney(v2);
+        if (!n2) { alert("금액을 숫자로 입력해 주세요."); return; }
+        target.amount = n2;
+        save(); render();
+      }
+    }
+    return;
+  }
+  if (delS) {
+    var delTarget = state.savingsList.filter(function (v) { return v.id == delS; })[0];
+    if (delTarget && !confirm(delTarget.name + " " + won(delTarget.amount) + "을 삭제할까요?")) return;
+    state.savingsList = state.savingsList.filter(function (v) { return v.id != delS; });
+    save(); render();
+    return;
+  }
   if (delE) state.expenses = state.expenses.filter(function (e) { return e.id != delE; });
   if (delF) state.fixed = state.fixed.filter(function (f) { return f.id != delF; });
   if (delE || delF) { save(); render(); }
@@ -757,21 +881,13 @@ document.addEventListener("change", function (ev) {
   save(); render();
 });
 
-// 설정 입력: 숫자를 치면 쉼표를 붙이고 바로 다시 계산해요
-["savings"].forEach(function (id) {
-  $(id).addEventListener("input", function () {
-    state[id] = parseMoney(this.value);
-    this.value = state[id] ? state[id].toLocaleString("ko-KR") : "";
-    save(); render();
-  });
-});
 $("resetDay").addEventListener("input", function () {
   var v = Number(this.value);
   if (v >= 1 && v <= 28) { state.resetDay = v; save(); render(); }
 });
 
 // 금액 칸에서도 쉼표 자동 표시
-["expAmount", "fixAmount", "incomeAmount"].forEach(function (id) {
+["expAmount", "fixAmount", "incomeAmount", "savingAmount"].forEach(function (id) {
   $(id).addEventListener("input", function () {
     var v = parseMoney(this.value);
     this.value = v ? v.toLocaleString("ko-KR") : "";
@@ -809,16 +925,20 @@ try {
 function showTab(tab) {
   $("calCard").hidden = tab !== "cal";
   $("graphCard").hidden = tab !== "graph";
+  $("saveCard").hidden = tab !== "save";
   $("homeView").hidden = tab !== "home";
   $("tabCal").classList.toggle("on", tab === "cal");
   $("tabGraph").classList.toggle("on", tab === "graph");
+  $("tabSave").classList.toggle("on", tab === "save");
   $("tabHome").classList.toggle("on", tab === "home");
   if (tab === "cal") renderCalendar();
   if (tab === "graph") renderGraph();
+  if (tab === "save") renderSaveStatus();
 }
 $("tabHome").addEventListener("click", function () { showTab("home"); });
 $("tabCal").addEventListener("click", function () { showTab("cal"); });
 $("tabGraph").addEventListener("click", function () { showTab("graph"); });
+$("tabSave").addEventListener("click", function () { showTab("save"); });
 $("calPrev").addEventListener("click", function () {
   calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar();
 });

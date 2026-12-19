@@ -579,8 +579,17 @@ function calculate() {
   var spent = inPeriod.reduce(function (s, e) { return s + e.amount; }, 0);
   var remain = budget - spent;                            // 남은 돈
   var perDay = p.daysLeft > 0 ? remain / p.daysLeft : remain;
+  // 오늘 한도: 오늘 쓰기 전까지 남은 돈을 남은 날로 나눈 값 (안 쓴 날 몫이 누적돼요)
+  var todayKey = dateKey(today());
+  var spentBeforeToday = inPeriod.filter(function (e) { return e.date < todayKey; })
+    .reduce(function (a, e) { return a + e.amount; }, 0);
+  var todaySpent = inPeriod.filter(function (e) { return e.date === todayKey; })
+    .reduce(function (a, e) { return a + e.amount; }, 0);
+  var todayAllowance = p.daysLeft > 0 ? (budget - spentBeforeToday) / p.daysLeft : budget - spentBeforeToday;
+  var todayOver = Math.max(0, todaySpent - todayAllowance);
   return { p: p, fixedSum: fixedSum, incomeSum: incomeSum, savingsSum: savingsSum, savingsActual: savingsActual, savingsFail: savingsFail, savingsPending: savingsPending, budget: budget,
-           inPeriod: inPeriod, spent: spent, remain: remain, perDay: perDay };
+           inPeriod: inPeriod, spent: spent, remain: remain, perDay: perDay,
+           todaySpent: todaySpent, todayAllowance: todayAllowance, todayOver: todayOver };
 }
 
 /* ==========================================================
@@ -617,10 +626,15 @@ function render() {
     " · 리셋(" + fmtDate(c.p.next) + ")까지 " + c.p.daysLeft + "일";
 
   $("perDay").textContent = won(c.perDay);
-  $("heroDetail").innerHTML =
+  var heroHtml =
     "남은 돈 " + won(c.remain) + " ÷ " + c.p.daysLeft + "일<br>" +
-    "쓸 수 있는 총액 " + won(c.budget) + " 중 " + won(c.spent) + " 썼어요";
-  $("heroCard").classList.toggle("over", c.remain < 0);
+    "쓸 수 있는 총액 " + won(c.budget) + " 중 " + won(c.spent) + " 썼어요<br>" +
+    "오늘 쓴 돈 " + won(c.todaySpent) + " / 오늘 한도 " + won(c.todayAllowance);
+  if (c.todayOver > 0) {
+    heroHtml += "<br><b>⚠️ 오늘 " + won(c.todayOver) + " 초과했어요</b>";
+  }
+  $("heroDetail").innerHTML = heroHtml;
+  $("heroCard").classList.toggle("over", c.remain < 0 || c.todayOver > 0);
   var pct = c.budget > 0 ? Math.min(100, Math.max(0, c.spent / c.budget * 100)) : 0;
   $("spentBar").style.width = pct + "%";
 
